@@ -41,6 +41,9 @@ jobs:
         run: |
           mkdir -p build/ios/ipa/Payload
           ditto build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app build/ios/ipa/Payload/Runner.app
+          # Preserve App Group entitlements for TrollStore and subsequent signing.
+          codesign --force --sign - --entitlements ios/ShareExtension/ShareExtension.entitlements build/ios/ipa/Payload/Runner.app/PlugIns/ShareExtension.appex
+          codesign --force --sign - --entitlements ios/Runner/Runner.entitlements build/ios/ipa/Payload/Runner.app
           cd build/ios/ipa
           /usr/bin/zip -qr LocalSend.ipa Payload
 
