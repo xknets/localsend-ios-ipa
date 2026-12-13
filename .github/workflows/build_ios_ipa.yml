@@ -32,6 +32,10 @@ jobs:
         working-directory: app
         run: flutter pub get
 
+      - name: Format modified Dart sources
+        working-directory: app
+        run: dart format lib/provider/file_transfer_provider.dart lib/util/native/ios_channel.dart lib/pages/tabs/settings_tab.dart
+
       - name: Build unsigned IPA
         working-directory: app
         run: flutter build ipa --release --no-codesign
@@ -41,11 +45,12 @@ jobs:
         run: |
           mkdir -p build/ios/ipa/Payload
           ditto build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app build/ios/ipa/Payload/Runner.app
+          find build/ios/ipa/Payload/Runner.app -depth -type d -name '*.framework' -exec codesign --force --sign - {} \;
           # Preserve App Group entitlements for TrollStore and subsequent signing.
           codesign --force --sign - --entitlements ios/ShareExtension/ShareExtension.entitlements build/ios/ipa/Payload/Runner.app/PlugIns/ShareExtension.appex
           codesign --force --sign - --entitlements ios/Runner/Runner.entitlements build/ios/ipa/Payload/Runner.app
           cd build/ios/ipa
-          /usr/bin/zip -qr LocalSend.ipa Payload
+          /usr/bin/zip -qry LocalSend.ipa Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4

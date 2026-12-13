@@ -138,6 +138,11 @@
     <key>UISupportsDocumentBrowser</key>
     <true/>
 
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>audio</string>
+    </array>
+
     <!-- Permissions -->
     <key>NSPhotoLibraryUsageDescription</key>
     <string>The app needs photo library access so that the user can select photos to share.</string>

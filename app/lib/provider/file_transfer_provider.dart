@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:localsend_app/util/native/ios_channel.dart';
 import 'package:localsend_isolates/model/file_status.dart';
 import 'package:refena_flutter/refena_flutter.dart';
 
@@ -19,8 +23,22 @@ class FileTransfer {
 class FileTransferNotifier extends ChangeNotifier {
   final _sessionMap = <String, Map<String, FileTransfer>>{}; // session id -> (file id -> live transfer state)
 
+  bool _nativeTransferActive = false;
+
+  void _syncBackgroundTransfer() {
+    if (!Platform.isIOS) return;
+    final active = _sessionMap.values.any((files) => files.values.any((file) => file.status == FileStatus.sending));
+    if (active == _nativeTransferActive) return;
+    _nativeTransferActive = active;
+    unawaited(setTransferActiveIOS(active).catchError((Object error) {
+      // Allow the next status update to retry a failed native request.
+      _nativeTransferActive = !active;
+    }));
+  }
+
   void setStatus({required String sessionId, required String fileId, required FileStatus status}) {
     _sessionMap.putIfAbsent(sessionId, () => {}).putIfAbsent(fileId, () => FileTransfer(status)).status = status;
+    _syncBackgroundTransfer();
     notifyListeners();
   }
 
@@ -30,6 +48,7 @@ class FileTransferNotifier extends ChangeNotifier {
     for (final entry in statuses.entries) {
       files.putIfAbsent(entry.key, () => FileTransfer(entry.value)).status = entry.value;
     }
+    _syncBackgroundTransfer();
     notifyListeners();
   }
 
@@ -52,11 +71,13 @@ class FileTransferNotifier extends ChangeNotifier {
 
   void removeSession(String sessionId) {
     _sessionMap.remove(sessionId);
+    _syncBackgroundTransfer();
     notifyListeners();
   }
 
   void removeAllSessions() {
     _sessionMap.clear();
+    _syncBackgroundTransfer();
     notifyListeners();
   }
 

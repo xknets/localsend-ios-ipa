@@ -17,6 +17,7 @@ import 'package:localsend_app/util/device_type_ext.dart';
 import 'package:localsend_app/util/i18n.dart';
 import 'package:localsend_app/util/native/device_info_helper.dart';
 import 'package:localsend_app/util/native/macos_channel.dart';
+import 'package:localsend_app/util/native/ios_channel.dart';
 import 'package:localsend_app/util/native/pick_directory_path.dart';
 import 'package:localsend_app/util/native/platform_check.dart';
 import 'package:localsend_app/widget/custom_dropdown_button.dart';
@@ -158,6 +159,7 @@ class SettingsTab extends StatelessWidget {
                     ),
                   ],
                 ],
+                if (checkPlatform([TargetPlatform.iOS])) const _BackgroundTransferEntry(),
                 _BooleanEntry(
                   label: t.settingsTab.general.animations,
                   value: vm.settings.enableAnimations,
@@ -830,5 +832,51 @@ extension on ColorMode {
       ColorMode.yaru => 'Yaru',
       ColorMode.custom => t.settingsTab.general.colorOptions.custom,
     };
+  }
+}
+
+class _BackgroundTransferEntry extends StatefulWidget {
+  const _BackgroundTransferEntry();
+
+  @override
+  State<_BackgroundTransferEntry> createState() => _BackgroundTransferEntryState();
+}
+
+class _BackgroundTransferEntryState extends State<_BackgroundTransferEntry> {
+  bool _enabled = false;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final enabled = await getBackgroundTransferEnabledIOS();
+      if (mounted) setState(() { _enabled = enabled; _ready = true; });
+    } catch (_) {
+      // Leave the switch disabled if the native channel is unavailable.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _BooleanEntry(
+      label: Localizations.localeOf(context).languageCode == 'zh' ? '\u5f00\u542f\u540e\u53f0\u4f20\u8f93' : 'Enable background transfers',
+      value: _enabled,
+      onChanged: _ready ? (value) async {
+        setState(() => _ready = false);
+        try {
+          await setBackgroundTransferEnabledIOS(value);
+          if (mounted) setState(() => _enabled = value);
+        } catch (_) {
+          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.general.error)));
+        } finally {
+          if (mounted) setState(() => _ready = true);
+        }
+      } : null,
+    );
   }
 }
